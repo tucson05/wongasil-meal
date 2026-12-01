@@ -1,0 +1,7 @@
+{
+  "name": "wongasil-meal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "원가실 중/석식 신청 (Vercel + Upstash Redis)",
+  "engines": { "node": ">=18" }
+}

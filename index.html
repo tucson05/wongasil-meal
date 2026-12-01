@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원가실 중/석식 신청</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 사내 도구 — 친근하지만 빠르고 정확하게. 이름 고르고 한 번 누르면 끝.
+   IDEA: 구내식당 식권. 신청하면 식권에 '신청완료' 도장이 찍힌다.
+   PICTURE: 첫 화면의 큰 식권 카드(중식/석식·날짜·마감·도장·버튼)와 2주 식권 줄.
+   COLOUR and TYPE: 감 주황 띠 #f05a28, 잉크 #1b1a1f, 연한 살구 #fff2ec, 포인트 자두 #5b2a6e / Do Hyeon + IBM Plex Sans KR
+   LAYOUT: 주황 머리띠(이름 선택)+탭, 아래 식권(좌)·주간 목록(우), 860px 미만 세로 쌓기. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141217);--ink:light-dark(#1b1a1f,#f3eef0);--mute:light-dark(#6b6670,#a69fa8);
+--band:light-dark(#f05a28,#c2410c);--onband:#fff;--soft:light-dark(#fff2ec,#24191a);--line:light-dark(#ecdcd4,#3a2c2c);
+--acc:light-dark(#5b2a6e,#d7a6ea);--onacc:light-dark(#fff,#1b1a1f);--card:light-dark(#fff,#1c1a20);--hol:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.disp{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+header{background:var(--band);color:var(--onband);padding:clamp(20px,3vw,36px) max(5vw,16px) 0}
+header .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:4px 0 0;opacity:.92}
+.pick{display:flex;align-items:center;gap:10px;font-weight:700;background:rgba(255,255,255,.16);border-radius:14px;padding:6px 6px 6px 14px}
+.pick select{min-width:150px;border:0;font-weight:700}
+nav{display:flex;gap:4px;max-width:1240px;margin:18px auto 0;overflow-x:auto}
+nav a{flex:none;color:var(--onband);text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;font-weight:500;min-height:44px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{max-width:1240px;margin:auto;padding:clamp(20px,3vw,40px) max(5vw,16px) 64px}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:20px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ticket{position:relative;background:var(--card);border:2px solid var(--ink);border-radius:20px;overflow:hidden}
+.ticket .stub{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;background:var(--soft);padding:12px 22px;border-bottom:2px dashed var(--ink);font-weight:500}
+.ticket .body{padding:22px 22px 26px;display:grid;gap:16px}
+.ticket .date{font-size:clamp(36px,6.4vw,60px);text-align:center}
+.ticket .dl{color:var(--mute);min-height:3em}
+#who,#tSite,#tMeal{font-weight:700}.ticket .dl b{color:var(--ink)}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:var(--hol);border:1.5px solid var(--hol);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:middle;line-height:1.5}
+.stamp{position:absolute;right:22px;bottom:172px;transform:rotate(-12deg);border:4px solid var(--acc);color:var(--acc);border-radius:12px;padding:6px 14px;font:38px/1 "Do Hyeon",sans-serif;opacity:0;scale:1.6;transition:opacity .25s,scale .25s;pointer-events:none}
+.stamp.on{opacity:.9;scale:1}.stamp.lock{border-color:var(--mute);color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.stamp{transition:none}}
+label{display:grid;gap:6px;font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+button{font:inherit;font-weight:700;border-radius:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:10px 18px;min-height:44px;cursor:pointer}
+button.pri{background:var(--band);border-color:var(--band);color:#fff;font-size:18px;padding:14px 22px}
+button.pri.cancel{background:var(--bg);color:var(--ink);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px;border-width:1.5px}
+.seg{display:flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;min-height:44px}
+.seg button+button{border-left:2px solid var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h2{font-size:28px;margin-bottom:12px}
+h3{margin:0 0 8px;font-size:18px}
+.week{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.week li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.week .d{font-weight:700}.week .d small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.mb{min-height:44px;padding:4px 12px;font-size:14px;border-width:1.5px;display:grid;line-height:1.2;min-width:72px}
+.mb small{font-weight:400;font-size:12px;opacity:.8}
+.mb.na{border-style:dashed;border-color:var(--line);color:var(--mute)}
+.mb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.big{font:clamp(48px,8vw,80px)/1 "Do Hyeon",sans-serif;color:var(--band)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:500;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.empty{padding:22px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:14px}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
+.toast.on{opacity:1}
+.form{display:grid;gap:18px;max-width:620px}
+.form .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+fieldset{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:14px;margin:0}
+legend{font-weight:700;padding:0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font-size:14px}
+.chip button{min-height:30px;padding:0 10px;border:0;background:none;font-size:16px}
+.hint{color:var(--mute);margin:0;font-size:14px}
+.scroll{overflow-x:auto}
+.mb.bt{border-color:var(--band);color:var(--band)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:8}
+.dlg{background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:20px;padding:22px;width:min(640px,100%);max-height:90vh;overflow:auto;display:grid;gap:14px}
+.lnk{color:var(--acc);font-weight:700;padding:10px 4px}
+.steps{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.bmset{border:1.5px dashed var(--line);border-radius:12px;padding:10px 14px}.bmset summary{cursor:pointer;font-weight:700;min-height:32px}
+.bm{display:inline-block;background:var(--band);color:#fff;font-weight:700;padding:10px 16px;border-radius:10px;text-decoration:none;cursor:grab}
+[hidden]{display:none!important}
+@media(max-width:600px){.week li{gap:4px}.mb{min-width:58px;padding:4px 6px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}.stack td:empty{display:none}.stamp{font-size:28px}.pick{width:100%}.pick select{flex:1}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>원가실 중/석식 신청</h1><p id="sub">불러오는 중…</p></div>
+  </div>
+  <nav id="nav">
+    <a href="#apply">신청하기</a>
+    <a href="#roster">날짜별 현황</a>
+    <a href="#monthly">월별 통계</a>
+    <a href="#settings" id="navSet" hidden>설정</a>
+    <a href="#" id="navAdmin" style="margin-left:auto">관리자</a>
+  </nav>
+</header>
+<main>
+  <div class="note" id="status">공유 데이터에 연결하는 중입니다…</div>
+
+  <section id="v-apply" hidden>
+    <div class="grid">
+      <div class="ticket">
+        <div class="stub"><span id="tDept">식권</span><span id="tNo"></span></div>
+        <div class="body">
+          <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+            <button class="sm" id="tPrev" aria-label="이전 날짜">◀</button>
+            <div class="date disp" id="tDate"></div>
+            <button class="sm" id="tNext" aria-label="다음 날짜">▶</button>
+          </div>
+          <label>식사<select id="tMeal"><option value="L">중식</option><option value="D" selected>석식</option></select></label>
+          <label>신청자<select id="who"><option value="">이름 선택</option></select></label>
+          <label>사업장<select id="tSite"><option selected>창원</option><option>김해</option></select></label>
+          <div class="dl" id="tDl"></div>
+          <label>메모 (선택)<input id="tNote" maxlength="40" placeholder="예: 늦게 식사, 채식"></label>
+          <button class="pri" id="tBtn">신청하기</button>
+        </div>
+        <div class="stamp" id="tStamp">신청완료</div>
+      </div>
+      <div>
+        <h2>앞으로 2주</h2>
+        <p class="hint" id="wHint" style="margin-bottom:10px"></p>
+        <ul class="week" id="week"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-roster" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:16px">
+      <div class="row"><button class="sm" id="rPrev" aria-label="이전 날짜">◀</button><input type="date" id="rDate"><button class="sm" id="rNext" aria-label="다음 날짜">▶</button></div>
+      <button id="rCsv">명단 CSV 받기</button>
+    </div>
+    <h2 id="rTitle"></h2>
+    <div class="two" id="rBody"></div>
+  </section>
+
+  <section id="v-monthly" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:16px">
+      <div class="row"><button class="sm" id="mPrev" aria-label="이전 달">◀</button><input type="month" id="mMonth"><button class="sm" id="mNext" aria-label="다음 달">▶</button></div>
+      <button id="mCsv">월별 정산 CSV 받기</button>
+    </div>
+    <div id="mBody"></div>
+  </section>
+
+  <section id="v-settings" hidden>
+    <h2>설정</h2>
+    <form class="form" id="sForm">
+      <label>부서 이름<input id="sDept" maxlength="30" required></label>
+      <fieldset><legend>마감 시각</legend>
+        <div class="cols">
+          <label>평일 석식 (당일)<input type="time" id="sDdl" required></label>
+          <label>휴일 중·석식 (직전 금요일)<input type="time" id="sHdl" required></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>1식 단가 (원, 정산용 · 중식은 휴일만)</legend>
+        <div class="cols">
+          <label>중식<input type="number" id="sLp" min="0" step="100" inputmode="numeric"></label>
+          <label>석식<input type="number" id="sDp" min="0" step="100" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>공휴일 (토·일은 자동으로 휴일)</legend>
+        <div class="row"><input type="date" id="sHolIn"><button type="button" class="sm" id="sHolAdd">추가</button></div>
+        <div class="chips" id="sHol"></div>
+      </fieldset>
+      <label>직원 명단 (한 줄에 한 명, 저장하면 가나다순 정렬)<textarea id="sStaff" rows="8"></textarea></label>
+      <div class="row"><button class="pri" type="submit">저장</button></div>
+      <p class="hint">설정은 관리자(PIN 로그인)만 바꿀 수 있습니다. 관리자는 마감 이후에도 신청·취소를 처리할 수 있습니다. 명단에서 빠진 사람의 기존 기록은 지워지지 않습니다.</p>
+    </form>
+  </section>
+</main>
+<div class="ov" id="bOv" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="bT">
+  <div class="row" style="justify-content:space-between"><h2 id="bT" style="margin:0">총무포털 일괄신청</h2><button class="sm" id="bX">닫기</button></div>
+  <ol class="steps">
+    <li>표에서 넣을 건의 <b>[입력값 복사]</b>를 누릅니다.</li>
+    <li><a class="lnk" href="https://broken-silence-490e.ijw918.workers.dev/#dinner" target="_blank" rel="noopener">총무포털 열기 ↗</a> 후 즐겨찾기 막대의 <b>⭐ 원가실 총무포털 입력</b>을 누릅니다.</li>
+    <li>로그인 창이 뜨면 로그인만 하세요(브라우저에 비밀번호를 저장해 두면 자동 입력). 로그인되면 신청 화면이 열리고 값이 모두 채워집니다. 확인 후 <b>신청</b>은 직접 누르세요.</li>
+  </ol>
+  <div id="bBody"></div>
+  <details class="bmset"><summary>처음 한 번만: ⭐ 원가실 총무포털 입력 즐겨찾기 만들기</summary>
+    <p>아래 버튼을 브라우저 <b>즐겨찾기(북마크) 막대로 끌어다 놓으세요.</b> 막대가 안 보이면 Ctrl+Shift+B(Mac은 Cmd+Shift+B)로 켭니다.</p>
+    <p><a class="bm" id="bmLink" href="#" draggable="true">⭐ 원가실 총무포털 입력</a></p>
+    <p class="hint">끌어지지 않으면: [코드 복사] → 브라우저에서 새 즐겨찾기 추가 → 이름은 「원가실 총무포털 입력」, URL 칸에 붙여넣기.</p>
+    <button class="sm" id="bmCopy">코드 복사</button>
+  </details>
+  <div class="row"><button id="bCopy">전체 내용 텍스트로 복사</button></div>
+</div></div>
+<div class="ov" id="nOv" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="nT" style="width:min(520px,100%)">
+  <div class="row" style="justify-content:space-between"><h2 id="nT" style="margin:0"></h2><button class="sm" id="nX">닫기</button></div>
+  <div id="nBody"></div>
+</div></div>
+<div class="ov" id="aOv" hidden><form class="dlg" id="aForm" role="dialog" aria-modal="true" aria-labelledby="aT" style="width:min(400px,100%)">
+  <div class="row" style="justify-content:space-between"><h2 id="aT" style="margin:0">관리자 로그인</h2><button type="button" class="sm" id="aX">닫기</button></div>
+  <label>관리자 PIN<input type="password" id="aPin" autocomplete="current-password" required></label>
+  <p class="hint">관리자는 설정 변경, 마감 후 신청·취소 처리를 할 수 있습니다.</p>
+  <button class="pri" type="submit">로그인</button>
+</form></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DOW=['일','월','화','수','목','금','토'];
+const ko=(a,b)=>a.localeCompare(b,'ko');
+const STAFF=['김동규','이승은','이동헌','배종현','김헌욱','이류경','최진원'].sort(ko);
+const DEF={dept:'원가실',lunchDeadline:'10:30',dinnerDeadline:'14:00',holDeadline:'16:00',lunchPrice:0,dinnerPrice:0,holidays:[],staff:STAFF};
+const MEAL={L:'중식',D:'석식'};
+const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const nowK=()=>{const p=Object.fromEntries(fmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return{date:`${p.year}-${p.month}-${p.day}`,min:(+p.hour%24)*60+ +p.minute}};
+const add=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const dow=iso=>new Date(iso+'T00:00:00Z').getUTCDay();
+const kd=iso=>`${+iso.slice(5,7)}월 ${+iso.slice(8,10)}일 (${DOW[dow(iso)]})`;
+const hm=t=>new Date(t).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'});
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const toMin=t=>{const[h,m]=String(t||'0:0').split(':');return +h*60+ +m};
+const key=name=>'p'+encodeURIComponent(name).replace(/%/g,'~');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+let admin=false,canWrite=true,loaded=false,pin='';
+try{pin=sessionStorage.getItem('meal-admin')||''}catch{}
+let S={...DEF},docs={};
+let who=store.get('meal-who')||'';
+let site='창원';
+const SITES=['창원','김해'];
+let selDate=nowK().date,selMeal='D',rDate=nowK().date,month=nowK().date.slice(0,7);
+
+
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
+const isHol=d=>dow(d)===0||dow(d)===6||(S.holidays||[]).includes(d);
+const prevFri=d=>{let x=add(d,-1);while(dow(x)!==5)x=add(x,-1);return x};
+// 마감: 평일은 당일 식사별 시각, 휴일은 직전 금요일 휴일 마감 시각
+const deadline=(d,m)=>isHol(d)?{date:prevFri(d),min:toMin(S.holDeadline)}:{date:d,min:toMin(m==='L'?S.lunchDeadline:S.dinnerDeadline)};
+const passed=(d,m)=>{const n=nowK(),dl=deadline(d,m);return n.date>dl.date||(n.date===dl.date&&n.min>=dl.min)};
+const locked=(d,m)=>!admin&&passed(d,m);
+const noNeed=(d,m)=>m==='L'&&!isHol(d);
+const NOMSG='평일 중식은 신청하지 않아도 됩니다.';
+// 데이터: signups/{이름키} = {name, days:{날짜:{L:{at,note},D:{at,note}}}}
+const staffKeys=()=>new Map((S.staff||[]).map(n=>[key(n),n]));
+const entry=(name,d,m)=>docs[key(name)]?.days?.[d]?.[m];
+const onDate=(d,m)=>{const out=[];if(m==='L'&&!isHol(d))return out;for(const[k,n]of staffKeys()){const e=docs[k]?.days?.[d]?.[m];if(e)out.push({name:n,...e})}return out.sort((a,b)=>a.at-b.at)};
+const hhmm=min=>`${String(Math.floor(min/60)).padStart(2,'0')}:${String(min%60).padStart(2,'0')}`;
+const dlText=(d,m)=>{const dl=deadline(d,m);return `${dl.date===d?'당일':kd(dl.date)} ${hhmm(dl.min)}`};
+
+// ---------- views ----------
+function fillWho(){
+  const sel=$('who'),list=S.staff||[];
+  if(who&&!list.includes(who))who='';
+  sel.innerHTML='<option value="">이름 선택</option>'+list.map(n=>`<option${n===who?' selected':''}>${esc(n)}</option>`).join('');
+}
+function render(){
+  $('sub').textContent=`${S.dept} · 오늘 ${kd(nowK().date)}`;
+  $('tDept').textContent=`${S.dept} 식권`;
+  const v=location.hash.slice(1)||'apply';
+  const view=['apply','roster','monthly','settings'].includes(v)&&!(v==='settings'&&!admin)?v:'apply';
+  for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+view);
+  for(const s of ['apply','roster','monthly','settings'])$('v-'+s).hidden=s!==view;
+  $('navSet').hidden=!admin;
+  ({apply:rApply,roster:rRoster,monthly:rMonthly,settings:rSettings})[view]();
+}
+
+function rApply(){
+  const d=selDate,m=selMeal,n=nowK(),on=!!(who&&entry(who,d,m)),lk=locked(d,m),hol=isHol(d);
+  $('tMeal').value=m;
+  $('tDate').innerHTML=esc(kd(d))+(hol?'<span class="tag">휴일</span>':'');
+  $('tNo').textContent=noNeed(d,m)?'평일 중식 신청 없음':`${MEAL[m]} ${onDate(d,m).length}명 신청`;
+  const dl=deadline(d,m);let msg;
+  if(noNeed(d,m))msg=`<b>${NOMSG}</b><br>평일 중식은 신청을 받지 않습니다.`;
+  else if(d<n.date)msg='지난 날짜입니다.';
+  else if(!passed(d,m)&&dl.date===n.date){const left=dl.min-n.min;msg=`오늘 <b>${hhmm(dl.min)}</b> 마감 · <b>${Math.floor(left/60)?Math.floor(left/60)+'시간 ':''}${left%60}분</b> 남음`}
+  else if(!passed(d,m))msg=`<b>${esc(kd(dl.date))} ${hhmm(dl.min)}</b>까지 신청·취소할 수 있습니다.`;
+  else msg=`<b>${esc(dlText(d,m))}</b>에 마감되었습니다.`;
+  if(hol)msg+='<br>휴일 식사는 직전 금요일에 마감됩니다.';
+  if(admin&&passed(d,m)&&!noNeed(d,m))msg+=' (관리자 권한으로 변경 가능)';
+  if(!who&&!noNeed(d,m))msg='<b>먼저 신청자 이름을 선택하세요.</b><br>'+msg;
+  $('tDl').innerHTML=msg;
+  const st=$('tStamp');const nn=noNeed(d,m);st.classList.toggle('on',!nn&&(on||lk));st.classList.toggle('lock',!on&&lk);st.textContent=on?'신청완료':'마감';
+  const es=(who&&entry(who,d,m)?.site)||site;
+  const ts=$('tSite');if(document.activeElement!==ts)ts.value=SITES.includes(es)?es:'창원';ts.disabled=nn;
+  const b=$('tBtn'),dis=!loaded||lk||!canWrite||!who;
+  b.textContent=nn?'평일 중식은 신청 불필요':on?`${MEAL[m]} 신청 취소`:`${MEAL[m]} 신청하기`;b.classList.toggle('cancel',on||nn);b.disabled=nn?false:dis;
+  const ni=$('tNote');if(document.activeElement!==ni)ni.value=(who&&entry(who,d,m)?.note)||'';ni.disabled=dis||nn;
+  $('wHint').textContent=`버튼을 누르면 신청자 명단을 볼 수 있습니다. 신청·취소는 왼쪽 식권에서 하세요.${who?' (✓ = '+who+' 님 신청)':''}`;
+  const rows=[];
+  for(let i=0;i<14;i++){
+    const x=add(n.date,i),h=isHol(x);
+    const btn=k=>{if(noNeed(x,k))return `<button class="mb na" data-d="${x}" data-m="${k}" aria-pressed="false">${MEAL[k]}<small>신청 불필요</small></button>`;const me=!!(who&&entry(who,x,k));return `<button class="mb" data-d="${x}" data-m="${k}" aria-pressed="${me}" aria-haspopup="dialog" title="신청자 보기">${MEAL[k]}${me?' ✓':''}<small>${onDate(x,k).length}명</small></button>`};
+    rows.push(`<li><span class="d">${kd(x)}${h?'<span class="tag">휴일</span>':''}<small>${i===0?'오늘 · ':i===1?'내일 · ':''}마감 ${esc(h?dlText(x,'L'):'석식 당일 '+S.dinnerDeadline)}</small></span>${btn('L')}${btn('D')}<button class="mb bt" data-b="${x}">일괄신청<small>총무포털</small></button></li>`);
+  }
+  $('week').innerHTML=rows.join('');
+}
+
+function rRoster(){
+  $('rDate').value=rDate;
+  $('rTitle').innerHTML=esc(kd(rDate))+(isHol(rDate)?'<span class="tag">휴일</span>':'');
+  $('rBody').innerHTML=['L','D'].map(m=>{
+    if(noNeed(rDate,m))return `<div><div class="row" style="align-items:baseline;gap:12px;margin:8px 0"><span class="big" style="color:var(--mute)">–</span><span>중식</span></div><div class="empty">평일 중식은 신청을 받지 않습니다.</div></div>`;
+    const list=onDate(rDate,m);
+    return `<div><div class="row" style="align-items:baseline;gap:12px;margin:8px 0"><span class="big">${list.length}</span><span>명 · ${MEAL[m]}</span></div>${
+      list.length?`<table class="stack"><thead><tr><th>#</th><th>이름</th><th>사업장</th><th>메모</th><th>신청</th>${admin?'<th></th>':''}</tr></thead><tbody>${
+        list.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.site||'창원')}</td><td>${esc(r.note||'')}</td><td>${hm(r.at)}</td>${admin?`<td><button class="sm" data-x="${esc(r.name)}" data-m="${m}">취소</button></td>`:''}</tr>`).join('')}</tbody></table>`
+      :'<div class="empty">신청자가 없습니다.</div>'}</div>`}).join('');
+}
+
+function monthStats(){
+  const out=[];
+  for(const[k,n]of staffKeys()){
+    const days=docs[k]?.days||{};const r={name:n,L:0,D:0,hol:0,list:[]};
+    for(const d of Object.keys(days).sort())if(d.startsWith(month)){const e=days[d];let any=false;for(const m of ['L','D'])if(e?.[m]&&!(m==='L'&&!isHol(d))){r[m]++;any=true;if(isHol(d))r.hol++}if(any){const L=e.L&&isHol(d);r.list.push(`${+d.slice(8)}일(${L?'중':''}${L&&e.D?'·':''}${e.D?'석':''})`)}}
+    if(r.L+r.D)out.push(r);
+  }
+  return out;
+}
+function rMonthly(){
+  $('mMonth').value=month;
+  const st=monthStats(),lp=+S.lunchPrice||0,dp=+S.dinnerPrice||0,pr=lp||dp;
+  if(!st.length){$('mBody').innerHTML=`<div class="empty">${+month.slice(5)}월 신청 기록이 없습니다.</div>`;return}
+  const T=st.reduce((a,r)=>({L:a.L+r.L,D:a.D+r.D,hol:a.hol+r.hol}),{L:0,D:0,hol:0});
+  const amt=r=>r.L*lp+r.D*dp;
+  $('mBody').innerHTML=`<div class="row" style="align-items:baseline;gap:14px;margin-bottom:12px"><span class="big">${T.L+T.D}</span><span>식 · 중식 ${T.L} · 석식 ${T.D} · 휴일 ${T.hol}${pr?` · 합계 ${won(amt(T))}`:''}</span></div>
+  <table class="stack"><thead><tr><th>이름</th><th class="n">중식</th><th class="n">석식</th><th class="n">휴일</th>${pr?'<th class="n">금액</th>':''}<th>날짜</th></tr></thead><tbody>${
+    st.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="n">${r.L}</td><td class="n">${r.D}</td><td class="n">${r.hol}</td>${pr?`<td class="n">${won(amt(r))}</td>`:''}<td style="color:var(--mute);font-size:14px">${esc(r.list.join(', '))}</td></tr>`).join('')
+  }</tbody><tfoot><tr><td>합계</td><td class="n">${T.L}</td><td class="n">${T.D}</td><td class="n">${T.hol}</td>${pr?`<td class="n">${won(amt(T))}</td>`:''}<td></td></tr></tfoot></table>
+  ${pr?'':'<p class="hint" style="margin-top:12px">설정에서 1식 단가를 입력하면 금액도 계산됩니다. 휴일 횟수는 중식·석식에 포함된 수입니다.</p>'}`;
+}
+
+let holDraft=null;
+function rHolChips(){$('sHol').innerHTML=holDraft.length?holDraft.map(d=>`<span class="chip">${esc(kd(d))} ${esc(d.slice(0,4))}<button type="button" data-h="${esc(d)}" aria-label="삭제">×</button></span>`).join(''):'<span class="hint">등록된 공휴일이 없습니다.</span>'}
+function rSettings(){
+  if(document.activeElement?.closest('#sForm'))return;
+  $('sDept').value=S.dept;$('sDdl').value=S.dinnerDeadline;$('sHdl').value=S.holDeadline;
+  $('sLp').value=S.lunchPrice||'';$('sDp').value=S.dinnerPrice||'';$('sStaff').value=(S.staff||[]).join('\n');
+  holDraft=[...(S.holidays||[])].sort();rHolChips();
+}
+
+// ---------- server ----------
+function setRows(rows){const nd={};for(const x of rows){const k=key(x.name);(nd[k]=nd[k]||{name:x.name,days:{}});(nd[k].days[x.date]=nd[k].days[x.date]||{})[x.meal]={at:x.at,site:x.site,note:x.note||''}}docs=nd}
+function localSet(name,d,m,v){const k=key(name);docs[k]=docs[k]||{name,days:{}};const dd=docs[k].days;dd[d]=dd[d]||{};if(v)dd[d][m]=v;else delete dd[d][m]}
+async function refresh(){
+  try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+    const x=j.settings||{};S={...DEF,...x,staff:Array.isArray(x.staff)&&x.staff.length?[...x.staff].sort(ko):STAFF,holidays:Array.isArray(x.holidays)?x.holidays:[]};
+    setRows(j.rows||[]);loaded=true;$('status').hidden=true;fillWho();render()}
+  catch{$('status').hidden=false;$('status').textContent='서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'}
+}
+async function api(path,body){
+  try{const r=await fetch('/api/'+path,{method:'POST',headers:{'content-type':'application/json',...(pin?{'x-admin-pin':pin}:{})},body:JSON.stringify(body||{})});
+    const j=await r.json().catch(()=>({}));if(!r.ok){toast(j.error||'저장하지 못했습니다.');await refresh();return false}return j}
+  catch{toast('서버에 연결하지 못했습니다.');return false}
+  finally{}
+}
+async function signup(body,msg){const ok=await api('signup',body);if(ok){if(msg)toast(msg);refresh()}return ok}
+function toggle(d,m,note){
+  if(noNeed(d,m)){toast(NOMSG);return}
+  if(!who||locked(d,m))return;
+  const on=!!entry(who,d,m),name=who;
+  localSet(name,d,m,on?null:{at:Date.now(),site,note:(note||'').trim().slice(0,40)});render();
+  signup({name,date:d,meal:m,action:on?'remove':'add',site,note:(note||'').trim().slice(0,40)},on?`${name} · ${kd(d)} ${MEAL[m]} 신청을 취소했습니다.`:`${name} · ${kd(d)} ${MEAL[m]}을 신청했습니다.`);
+}
+
+// ---------- CSV ----------
+async function csv(name,rows){
+  const text='﻿'+rows.map(r=>r.map(c=>{const s=String(c??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+
+// ---------- events ----------
+addEventListener('hashchange',render);
+$('tSite').onchange=e=>{site=e.target.value;
+  const d=selDate,m=selMeal;if(who&&entry(who,d,m)&&!locked(d,m)&&entry(who,d,m).site!==site){localSet(who,d,m,{...entry(who,d,m),site});signup({name:who,date:d,meal:m,action:'update',site},`사업장을 ${site}(으)로 바꿨습니다.`)}rApply()};
+function batchRows(d){const out=[];for(const m of ['L','D']){if(noNeed(d,m))continue;for(const st of SITES){const l=onDate(d,m).filter(r=>(r.site||'창원')===st);if(l.length)out.push({d,m,st,n:l.length,names:l.map(r=>r.name+(r.note?`(${r.note})`:'')).join(', ')})}}return out}
+let bDate=null;
+function openBatch(d){bDate=d;const rows=batchRows(d),org=S.dept||'원가실';
+  $('bT').textContent=`총무포털 일괄신청 · ${kd(d)}`;
+  $('bBody').innerHTML=rows.length?`<table class="stack"><thead><tr><th>식사</th><th>사업장</th><th>소속</th><th class="n">인원</th><th>비고(명단)</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><b>${MEAL[r.m]}</b></td><td>${esc(r.st)}</td><td>${esc(org)}</td><td class="n">${r.n}명</td><td>${esc(r.names)}</td><td><button class="sm" data-ci="${i}">입력값 복사</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">이 날짜에 신청한 사람이 없습니다. 총무포털 안내에 따라 신청 인원이 없으면 미신청입니다.</div>';
+  $('bCopy').disabled=!rows.length;$('bOv').hidden=false;$('bX').focus()}
+$('week').addEventListener('click',e=>{const b=e.target.closest('button[data-b]');if(b)openBatch(b.dataset.b)});
+$('bX').onclick=()=>{$('bOv').hidden=true};
+$('bOv').onclick=e=>{if(e.target===$('bOv'))$('bOv').hidden=true};
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('bOv').hidden=true;$('nOv').hidden=true}});
+const BM="(async()=>{const W=ms=>new Promise(r=>setTimeout(r,ms));const $=id=>document.getElementById(id);const note=m=>{let n=$('wgs-note');if(!n){n=document.createElement('div');n.id='wgs-note';n.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;background:#1b1a1f;color:#fff;padding:12px 18px;border-radius:12px;font:600 15px sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)';document.body.appendChild(n)}n.textContent=m;clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),6000)};let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(!/원가실일괄/.test(t))t=prompt('원가실 신청 페이지에서 [입력값 복사]를 누른 뒤 여기에 붙여넣으세요 (Ctrl+V)')||'';const i=t.indexOf('{');if(i\u003c0)return;let d;try{d=JSON.parse(t.slice(i))}catch(e){note('입력값을 읽지 못했습니다. 다시 복사해 주세요.');return}const form=async()=>{if(location.hash!=='#dinner'||!$('pe-dinner-meal')){location.hash='dinner';for(let k=0;k\u003c40&&!$('pe-dinner-meal');k++)await W(200)}return!!$('pe-dinner-meal')};const loggedIn=()=>{const b=document.querySelector('#pe-dinner-submit button');return!!b&&!/로그인/.test(b.textContent)};const S=(id,v)=>{const e=$(id);if(!e)return 0;if(e.tagName==='SELECT'){const o=[...e.options].find(o=>o.text.trim()===v||o.value===v);if(!o)return 0;e.value=o.value}else{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set.call(e,v)}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 1};const fill=()=>{const ok=[S('pe-dinner-mealDate',d.date),S('pe-dinner-meal',d.meal),S('pe-dinner-site',d.site),S('pe-dinner-dept',d.dept),S('pe-dinner-count',String(d.count)),S('pe-dinner-note',d.note||'')];const el=$('pe-dinner-mealDate');if(el)el.scrollIntoView({block:'center'});note(ok.includes(0)?'일부 항목을 넣지 못했습니다. 화면을 확인해 주세요.':`${d.date} ${d.meal} ${d.site} ${d.count}명 입력 완료 — 확인 후 [신청]을 누르세요.`)};if(!await form()){note('부서별 중식·석식 신청 화면을 찾지 못했습니다.');return}if(loggedIn()){fill();return}const lb=document.querySelector('.btn-login');if(lb)lb.click();note('로그인하면 입력값이 자동으로 채워집니다.');for(let k=0;k\u003c360;k++){await W(500);if(loggedIn()){await W(600);if(await form()){await W(300);fill()}return}}note('로그인을 확인하지 못했습니다. 로그인 후 ⭐를 다시 눌러 주세요.')})()";
+$('bmLink').href='javascript:'+encodeURIComponent(BM);
+$('bmLink').onclick=e=>{e.preventDefault();toast('클릭하지 말고 즐겨찾기 막대로 끌어다 놓으세요.')};
+$('bmCopy').onclick=async()=>{try{await navigator.clipboard.writeText('javascript:'+encodeURIComponent(BM));toast('코드를 복사했습니다. 새 즐겨찾기의 URL 칸에 붙여넣으세요.')}catch{toast('복사하지 못했습니다.')}};
+$('bBody').onclick=async e=>{const b=e.target.closest('button[data-ci]');if(!b)return;const r=batchRows(bDate)[+b.dataset.ci];if(!r)return;
+  const v={date:bDate,meal:MEAL[r.m],site:r.st,dept:S.dept||'원가실',count:r.n,note:r.names};
+  try{await navigator.clipboard.writeText('원가실일괄 '+JSON.stringify(v));toast(`${MEAL[r.m]}·${r.st} ${r.n}명 입력값을 복사했습니다. 총무포털에서 ⭐ 즐겨찾기를 누르세요.`)}catch{toast('복사하지 못했습니다.')}};
+$('bCopy').onclick=async()=>{const org=S.dept||'원가실';const t=batchRows(bDate).map(r=>`식사일자 ${bDate} / 식사 ${MEAL[r.m]} / 사업장 ${r.st} / 소속 ${org} / 인원 ${r.n}명 / 비고 ${r.names}`).join('\n');
+  try{await navigator.clipboard.writeText(t);toast('복사했습니다. 총무포털에 붙여 넣으세요.')}catch{toast('복사하지 못했습니다.')}};
+$('who').onchange=e=>{who=e.target.value;store.set('meal-who',who);render();if(who)toast(`${who} 님으로 신청합니다.`)};
+$('tMeal').onchange=e=>{selMeal=e.target.value;if(noNeed(selDate,selMeal))toast(NOMSG);rApply()};
+$('tPrev').onclick=()=>{selDate=add(selDate,-1);if(noNeed(selDate,selMeal))selMeal='D';rApply()};
+$('tNext').onclick=()=>{selDate=add(selDate,1);if(noNeed(selDate,selMeal))selMeal='D';rApply()};
+$('tBtn').onclick=()=>toggle(selDate,selMeal,$('tNote').value);
+$('tNote').addEventListener('change',()=>{const d=selDate,m=selMeal;if(who&&entry(who,d,m)&&!locked(d,m)){const note=$('tNote').value.trim().slice(0,40);localSet(who,d,m,{...entry(who,d,m),note});signup({name:who,date:d,meal:m,action:'update',note},'메모를 저장했습니다.')}});
+function openNames(d,m){const l=onDate(d,m);
+  $('nT').textContent=`${kd(d)} ${MEAL[m]} · ${l.length}명`;
+  $('nBody').innerHTML=l.length?`<table class="stack"><thead><tr><th>#</th><th>이름</th><th>사업장</th><th>메모</th><th>신청</th></tr></thead><tbody>${l.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.site||'창원')}</td><td>${esc(r.note||'')}</td><td>${hm(r.at)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">아직 신청한 사람이 없습니다.</div>';
+  $('nOv').hidden=false;$('nX').focus()}
+$('week').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){if(noNeed(b.dataset.d,b.dataset.m)){toast(NOMSG);return}openNames(b.dataset.d,b.dataset.m)}};
+$('nX').onclick=()=>{$('nOv').hidden=true};
+$('nOv').onclick=e=>{if(e.target===$('nOv'))$('nOv').hidden=true};
+$('rPrev').onclick=()=>{rDate=add(rDate,-1);rRoster()};
+$('rNext').onclick=()=>{rDate=add(rDate,1);rRoster()};
+$('rDate').onchange=e=>{if(e.target.value){rDate=e.target.value;rRoster()}};
+$('rBody').onclick=e=>{const b=e.target.closest('button[data-x]');if(b&&admin){const n=b.dataset.x,m=b.dataset.m,d=rDate;localSet(n,d,m,null);rRoster();signup({name:n,date:d,meal:m,action:'remove'},`${n} 님의 ${MEAL[m]} 신청을 취소했습니다.`)}};
+$('rCsv').onclick=()=>csv(`meal-list_${rDate}.csv`,[['구분','번호','이름','사업장','메모','신청시각'],...['L','D'].flatMap(m=>onDate(rDate,m).map((r,i)=>[MEAL[m],i+1,r.name,r.site||'창원',r.note||'',hm(r.at)]))]);
+const mv=n=>{const[y,m]=month.split('-').map(Number);month=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);rMonthly()};
+$('mPrev').onclick=()=>mv(-1);$('mNext').onclick=()=>mv(1);
+$('mMonth').onchange=e=>{if(e.target.value){month=e.target.value;rMonthly()}};
+$('mCsv').onclick=()=>{const lp=+S.lunchPrice||0,dp=+S.dinnerPrice||0,st=monthStats();const T=st.reduce((a,r)=>({L:a.L+r.L,D:a.D+r.D,hol:a.hol+r.hol}),{L:0,D:0,hol:0});
+  csv(`meal-monthly_${month}.csv`,[['이름','중식','석식','휴일(포함)','중식단가','석식단가','금액','날짜'],...st.map(r=>[r.name,r.L,r.D,r.hol,lp,dp,r.L*lp+r.D*dp,r.list.join(' ')]),['합계',T.L,T.D,T.hol,'','',T.L*lp+T.D*dp,'']])};
+$('sHolAdd').onclick=()=>{const v=$('sHolIn').value;if(v&&!holDraft.includes(v)){holDraft.push(v);holDraft.sort();rHolChips()}$('sHolIn').value=''};
+$('sHol').onclick=e=>{const b=e.target.closest('button[data-h]');if(b){holDraft=holDraft.filter(d=>d!==b.dataset.h);rHolChips()}};
+$('sForm').onsubmit=async e=>{e.preventDefault();if(!admin)return;
+  const staff=[...new Set($('sStaff').value.split(/[\n,]/).map(s=>s.trim()).filter(Boolean))].sort(ko);
+  if(!staff.length){toast('직원 명단을 한 명 이상 입력하세요.');return}
+  const v={dept:$('sDept').value.trim()||DEF.dept,lunchDeadline:S.lunchDeadline||DEF.lunchDeadline,dinnerDeadline:$('sDdl').value||DEF.dinnerDeadline,holDeadline:$('sHdl').value||DEF.holDeadline,
+    lunchPrice:Math.max(0,+$('sLp').value||0),dinnerPrice:Math.max(0,+$('sDp').value||0),holidays:holDraft.filter(d=>d>=add(nowK().date,-400)),staff};
+  const ok=await api('settings',v);if(ok){document.activeElement?.blur();toast('설정을 저장했습니다.');refresh()}};
+setInterval(()=>{if(!$('v-apply').hidden)rApply()},30000);
+
+// ---------- admin ----------
+function setAdmin(p){pin=p;admin=!!p;try{p?sessionStorage.setItem('meal-admin',p):sessionStorage.removeItem('meal-admin')}catch{}$('navAdmin').textContent=admin?'관리자 로그아웃':'관리자';render()}
+$('navAdmin').onclick=e=>{e.preventDefault();if(admin){setAdmin('');toast('관리자에서 로그아웃했습니다.');if(location.hash==='#settings')location.hash='apply';return}$('aOv').hidden=false;$('aPin').value='';$('aPin').focus()};
+$('aX').onclick=()=>{$('aOv').hidden=true};
+$('aForm').onsubmit=async e=>{e.preventDefault();const p=$('aPin').value;
+  try{const r=await fetch('/api/admin',{method:'POST',headers:{'x-admin-pin':p}});if(r.ok){$('aOv').hidden=true;setAdmin(p);toast('관리자로 로그인했습니다.')}else toast('PIN이 맞지 않습니다.')}catch{toast('서버에 연결하지 못했습니다.')}};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('aOv').hidden=true});
+
+// ---------- boot ----------
+fillWho();render();
+(async()=>{
+  if(pin){try{const r=await fetch('/api/admin',{method:'POST',headers:{'x-admin-pin':pin}});setAdmin(r.ok?pin:'')}catch{}}
+  await refresh();
+  setInterval(()=>{if(document.visibilityState==='visible')refresh()},20000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+})();
+}
+</script>
+</body>
+</html>
